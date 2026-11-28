@@ -36,13 +36,7 @@ Everything was tested and works: all six services are running, and Swift was tes
  
 You need the private key file **`chek_key.pem`**. The project owner sends it to you privately (never in a public group).
  
-1. Save it as `C:\Users\<you>\.ssh\chek_key.pem`.
-2. In a Windows terminal, run these two lines once (Windows refuses keys that others can read):
-```
-icacls %USERPROFILE%\.ssh\chek_key.pem /inheritance:r
-icacls %USERPROFILE%\.ssh\chek_key.pem /grant:r "%USERNAME%:R"
-```
- 
+1. Save it as `C:\Users\<you>\.ssh\chek_key.pem`. 
 ---
  
 ## 4. Use OpenStack from the command line
