@@ -1,212 +1,261 @@
-# OpenStack DevStack VM: Team Guide
-
-Mini-project: face-recognition attendance on OpenStack DevStack (ENSA 2026).
-
-This guide explains how to connect to the shared VM, log in to OpenStack **as yourself**, and check that everything works for you.
-
+# OpenStack Team Guide
+ 
+Everything you need to use our OpenStack cloud, in the simplest way possible.
+ 
 ---
-
-## 1. What is already set up
-
-| Item | Value |
+ 
+## 1. What we built
+ 
+One shared virtual machine on Azure runs **OpenStack** (installed with DevStack). It has six services:
+ 
+| Service | What it does, in one line |
 |---|---|
-| VM (Azure) | Ubuntu 24.04, one shared machine for the whole team |
-| Public IP (use this one for SSH) | `172.208.105.17` |
-| VM login (shared Linux user) | `driss` |
-| OpenStack services | Keystone, Nova (+Placement), Neutron, Glance, Swift, Heat |
-| OpenStack project | `attendance` (shared by everybody) |
-| OpenStack users | `zakaryae`, `achraf`, `driss`, `hafsa`, `hicham` (role: member, not admin) |
-| Your OpenStack credentials | `~/openrc-<your-name>.sh` (in the `driss` home folder) |
-
-Two different logins exist. Don't mix them up:
-
-1. **The VM login** (`driss` + the SSH key `chek_key.pem`) lets you open a terminal on the machine.
-2. **Your OpenStack login** (Keystone user, for example `hafsa`) tells OpenStack who you are. It is loaded from your own `openrc-<name>.sh` file.
-
-> The private address `172.16.0.4` is only visible inside Azure. Always use `172.208.105.17` from your own PC.
-
+| **Keystone** | Logins and permissions. Decides who you are and what you can do. |
+| **Nova** | Creates and runs virtual machines. |
+| **Neutron** | Networks: connects the virtual machines and controls who can reach them. |
+| **Glance** | Stores the images (templates) that virtual machines start from. |
+| **Swift** | Stores files (like the student photos) as objects in containers. |
+| **Heat** | Builds a whole setup (VMs, networks...) from one template file. |
+ 
+Everything was tested and works: all six services are running, and Swift was tested from the command line.
+ 
 ---
-
-## 2. Before you start
-
-You need:
-
-- Windows 10/11 with OpenSSH (already included; test with `ssh -V` in a terminal).
-- The private key file **`chek_key.pem`**, sent to you privately by the project owner (not in a public group).
-- Save it in `C:\Users\<you>\.ssh\chek_key.pem`.
-
-Windows can refuse a key file that other users can read. Fix the permissions once (replace nothing, `%USERNAME%` fills itself):
-
+ 
+## 2. Three things to know
+ 
+1. **One shared VM login, but your own OpenStack identity.**
+   Everyone connects to the VM with the same user `driss` and the same key. Then you type your name, and from that moment every OpenStack command is done **as you**.
+2. **Two addresses.**
+   - `172.208.105.17` = public address. Use it for SSH from your PC.
+   - `172.16.0.4` = private address. It only works through the tunnel (see the dashboard part).
+3. **Everyone is a "member" of the project `attendance`.**
+   You can create and use things (containers, networks, stacks). You **cannot** manage users: this is on purpose, and `openstack user list` gives `403 Forbidden`. This is normal.
+---
+ 
+## 3. Before you start
+ 
+You need the private key file **`chek_key.pem`**. The project owner sends it to you privately (never in a public group).
+ 
+1. Save it as `C:\Users\<you>\.ssh\chek_key.pem`.
+2. In a Windows terminal, run these two lines once (Windows refuses keys that others can read):
 ```
 icacls %USERPROFILE%\.ssh\chek_key.pem /inheritance:r
 icacls %USERPROFILE%\.ssh\chek_key.pem /grant:r "%USERNAME%:R"
 ```
-
+ 
 ---
-
-## 3. Connect to the VM
-
-In a Windows terminal:
-
+ 
+## 4. Use OpenStack from the command line
+ 
+### Step 1. Connect
+ 
 ```
 ssh -i %USERPROFILE%\.ssh\chek_key.pem driss@172.208.105.17
 ```
-
-The first time, type `yes` when asked about the fingerprint. You should see a prompt like `driss@chek:~$`.
-
----
-
-## 4. Run the automatic check (do this first)
-
-Use **your own name** in lowercase: `zakaryae`, `achraf`, `hafsa`, `hicham` (or `driss`).
-
-```bash
-./team-check.sh hafsa
+ 
+Type `yes` the first time.
+ 
+### Step 2. Type your name
+ 
+The VM asks:
+ 
 ```
-
-It will:
-
-1. log you in to OpenStack as that user,
-2. show your token and your Swift account,
-3. run the full Swift test (create container, upload, list, download, checksum, access rules).
-
-You should see green `PASS` lines and a last line like:
-
+Your name (achraf driss hafsa hicham zakaryae), Enter to skip:
 ```
-Result: 9 passed, 0 failed
+ 
+Type **your own name** (lowercase), for example `hafsa`. You should see:
+ 
 ```
-
-**Send a screenshot of this result to the team chat.** It is the proof that your access works.
-
----
-
-## 5. Work with OpenStack yourself
-
-When you connect as `driss`, the VM asks who you are:
-
-```
-Your name (zakaryae achraf driss hafsa hicham), Enter to skip: hafsa
 Logged in to OpenStack as hafsa (project attendance)
 (os:hafsa) driss@chek:~$
 ```
-
-Type your own name. The prompt then starts with `(os:<your-name>)`, and every `openstack` or `swift` command you run in that terminal is done as you. Nothing else to set up.
-
-To switch identity, or if you pressed Enter by mistake:
-
+ 
+The `(os:hafsa)` at the start of the line tells you who you are. **Check it before you create or delete anything.**
+ 
+### Step 3. Run the automatic check
+ 
 ```bash
-os-login hafsa                # use your own name
-echo $OS_USERNAME             # must print your name
+./team-check.sh hafsa
 ```
-
-The identity only lasts for that terminal, and you are asked again at each new SSH connection.
-
-Rules for this step:
-
-- **Only use your own file.** Check `echo $OS_USERNAME` before creating anything.
-
-### Quick commands to try
-
+ 
+Use your own name. The last line must be:
+ 
+```
+Result: 9 passed, 0 failed
+```
+ 
+**Send a screenshot of it to the team chat.** It proves your access works.
+ 
+### Step 4. Switch identity (only if needed)
+ 
+If you pressed Enter by mistake, or you want to change user in the same terminal:
+ 
 ```bash
-openstack token issue            # proves your login works
-openstack catalog list           # the services and their addresses
-openstack image list             # Glance: available VM images
-openstack flavor list            # Nova: VM sizes
-openstack network list           # Neutron: networks
-openstack server list            # Nova: VMs
-openstack stack list             # Heat: orchestration stacks
-openstack container list         # Swift: containers
+os-login hafsa
+echo $OS_USERNAME        # must print your name
 ```
-
-### Swift (object storage) cheat sheet
-
-Everyone shares the same Swift account (same project), so **put your name in the container names you create** (for example `hafsa-test`) to avoid deleting someone else's data.
-
-```bash
-openstack container create hafsa-test                  # create a container
-openstack object create hafsa-test photo.jpg           # upload a file
-openstack object list hafsa-test                       # list files
-openstack object save --file back.jpg hafsa-test photo.jpg   # download
-openstack object delete hafsa-test photo.jpg           # delete a file
-openstack container delete hafsa-test                  # delete the (empty) container
-
-swift stat hafsa-test                                  # container details
-swift post -r '.r:*' hafsa-test                        # make it readable by anyone (public)
-swift post -r '' hafsa-test                            # make it private again
+ 
+The identity only lasts for the current terminal. At every new connection, type your name again.
+ 
+---
+ 
+## 5. Use the web dashboard (Horizon)
+ 
+The dashboard is a website that does the same as the commands, with clicks. It is only reachable through an **SSH tunnel**.
+ 
+### Step 1. Start the tunnel
+ 
+On your PC, in a Windows terminal. **Leave the window open.** It prints nothing when it works.
+ 
 ```
-
-Containers are **private by default**. Don't make a container public if it holds student photos.
-
----
-
-## 6. Using the web dashboard (optional)
-
-The OpenStack web dashboard (Horizon) is at `http://172.16.0.4/dashboard`, which is reachable only through an SSH tunnel.
-
-1. On your PC, start the tunnel and leave the window open:
-   ```
-   ssh -i %USERPROFILE%\.ssh\chek_key.pem -D 1080 -N driss@172.208.105.17
-   ```
-2. In Firefox: Settings, Network Settings, Manual proxy configuration. Set SOCKS Host `127.0.0.1`, port `1080`, SOCKS v5, and tick "Proxy DNS when using SOCKS v5".
-3. Open `http://172.16.0.4/dashboard` (no port in the address).
-4. Log in with:
-   - **User Name:** your own name (`zakaryae`, `achraf`, `hafsa`, `hicham` or `driss`)
-   - **Password:** your OpenStack password. Open a normal SSH session as `driss`, type your name when asked, then run:
-     ```bash
-     grep OS_PASSWORD ~/openrc-<your-name>.sh
-     ```
-     The value after `OS_PASSWORD=` is your password. Don't share it.
-   - **Domain:** `default`
-
-What you will see: as a `member` you get the **Project** menu (Compute, Network, Object Store, Orchestration), where you can look at your containers, images, networks and Heat stacks. The **Admin** and **Identity** menus are not shown. This is the same restriction as the `403 Forbidden` in the command line, and it is expected.
-
-Do **not** log in as `admin` unless the project owner asks you to (for example for the demo).
-
-Close the tunnel window when you are done. Remove the proxy setting in Firefox afterwards, or use a separate Firefox profile.
-
----
-
-## 7. Rules for the shared VM
-
-- Don't run `stack.sh`, `unstack.sh` or `clean.sh`, and don't reboot, stop or resize the VM. A broken DevStack is slow to rebuild.
-- Don't delete containers, images, networks or VMs you didn't create.
-- Don't share your `openrc-<name>.sh` content: it contains your password.
-- Don't paste passwords or tokens into chats, screenshots or Git.
-- Keep the disk clean: delete large test files you no longer need.
-- You have a normal (member) account. `openstack user list` returns *403 Forbidden*: this is expected, only the admin can manage users.
-
----
-
-## 8. Troubleshooting
-
-| Problem | Likely cause and fix |
+ssh -i %USERPROFILE%\.ssh\chek_key.pem -D 1080 -N driss@172.208.105.17
+```
+ 
+### Step 2. Tell Firefox to use the tunnel
+ 
+Firefox, Settings, Network Settings, **Manual proxy configuration**:
+ 
+- SOCKS Host: `127.0.0.1`, Port: `1080`
+- Choose **SOCKS v5**
+- Tick **Proxy DNS when using SOCKS v5**
+- Leave the HTTP / HTTPS proxy fields **empty**
+### Step 3. Open the address
+ 
+```
+http://172.16.0.4/dashboard
+```
+ 
+(`http`, not `https`, and no port number.)
+ 
+### Step 4. Log in
+ 
+| Field | Value |
 |---|---|
-| `Permission denied (publickey)` | Wrong option order or key path. Use `ssh -i <key> driss@172.208.105.17` (the `-i` goes first). |
-| `UNPROTECTED PRIVATE KEY FILE` | Run the two `icacls` commands from section 2. |
-| Connection times out | Check you use the **public** IP `172.208.105.17`, and that your network allows SSH (port 22). |
-| `./team-check.sh: No such file or directory` | You are not logged in as `driss`, or not in the home folder. Run `cd ~` first. |
-| `openstack: command not found` | You didn't log in to OpenStack. Run `os-login <your-name>`. |
-| `Missing value auth-url required` | Same: no identity loaded in this terminal. Run `os-login <your-name>`. |
-| `401 Unauthorized` | Wrong user/password, or you loaded another person's file. Reload yours. |
-| `403 Forbidden` on `user list`, `service list`, etc. | Normal: these are admin-only commands. |
-| Dashboard page does not load | Is the tunnel window still open? Is the URL `http://172.16.0.4/dashboard` without a port? |
-
-If something else breaks, copy the **full error text** and send it to the team chat. Don't retry random commands.
-
+| User Name | your own name, for example `hafsa` |
+| Password | your OpenStack password (see below) |
+| Domain | `default` |
+ 
+To read your password, connect to the VM (part 4, steps 1 and 2) and run:
+ 
+```bash
+grep OS_PASSWORD ~/openrc-hafsa.sh
+```
+ 
+The text after `OS_PASSWORD=` is your password. Don't share it.
+ 
+### What you will see
+ 
+The **Project** menu: Compute, Network, **Object Store > Containers**, Orchestration. You will not see the Admin or Identity menus. That is normal for a member.
+ 
+### When you finish
+ 
+Close the tunnel window and turn the proxy **off** in Firefox. Otherwise all your browsing goes through the VM.
+ 
 ---
-
-## 9. For the project report
-
-- Keep a screenshot of your `team-check.sh` result (`Result: ... 0 failed`).
-- The project requires the report to include the **AI prompts** used for the deployment and for creating the Swift storage containers with **Terraform**. Save every prompt you use, with the date.
-- Useful points to document: Keystone roles and projects (least privilege: members can't list users), Swift containers private by default with ACLs, and the shared project `attendance`.
-
+ 
+## 6. Commands to try
+ 
+Load your identity first (part 4). Then:
+ 
+```bash
+openstack token issue          # proves your login works
+openstack catalog list         # the services and their addresses
+openstack image list           # Glance: images (you should see cirros)
+openstack flavor list          # Nova: VM sizes
+openstack network list         # Neutron: networks
+openstack server list          # Nova: virtual machines
+openstack stack list           # Heat: stacks (empty is normal)
+openstack container list       # Swift: containers
+swift stat                     # Swift: account summary
+```
+ 
+### Swift (files) in six lines
+ 
+We all share one Swift storage. **Put your name in the names you create** (`hafsa-test`), so you don't delete a teammate's data.
+ 
+```bash
+openstack container create hafsa-test                       # create a container
+openstack object create hafsa-test photo.jpg                # upload a file
+openstack object list hafsa-test                            # list the files
+openstack object save --file back.jpg hafsa-test photo.jpg  # download it
+openstack object delete hafsa-test photo.jpg                # delete the file
+openstack container delete hafsa-test                       # delete the empty container
+```
+ 
+Containers are **private by default**. Never make a container with student photos public.
+ 
 ---
-
-## 10. Checklist
-
-- [ ] I received `chek_key.pem` privately and fixed its permissions.
-- [ ] I can connect: `ssh -i ... driss@172.208.105.17`.
+ 
+## 7. Rules
+ 
+- Don't run `stack.sh`, `unstack.sh` or `clean.sh`, and don't stop, reboot or resize the VM.
+- Only use **your own** identity. Check the `(os:...)` prefix.
+- Don't delete things you didn't create.
+- Don't share your password or paste it into chats or Git.
+- Delete large test files when you are done (the disk is limited).
+- Keep **every AI prompt** you use for the deployment or for Terraform. The report needs them.
+---
+ 
+## 8. Problems and fixes
+ 
+| What you see | What to do |
+|---|---|
+| `Permission denied (publickey)` | Put `-i <key>` right after `ssh`, and check the key path. |
+| `UNPROTECTED PRIVATE KEY FILE` | Run the two `icacls` lines from part 3. |
+| Connection times out | Use the **public** address `172.208.105.17`. Ask the owner if the VM is on. |
+| `openstack: command not found` or `Missing value auth-url` | You have no identity in this terminal. Run `os-login <your-name>`. |
+| `401 Unauthorized` | Wrong user or password. Reload your own identity with `os-login`. |
+| `403 Forbidden` on `user list` | Normal. Only the admin can do this. |
+| Dashboard does not open | Is the tunnel window still open? Is the address `http://172.16.0.4/dashboard`? Is Firefox set to SOCKS `127.0.0.1:1080`? |
+| Dashboard shows the admin account | Click your name (top right), then **Sign Out**, and log in as yourself. |
+ 
+For anything else, copy the **full error text** and send it to the team chat.
+ 
+---
+ 
+## 9. Checklist
+ 
+- [ ] I have `chek_key.pem` and fixed its permissions.
+- [ ] I connected: `ssh -i ... driss@172.208.105.17`.
+- [ ] I typed my name and my prompt shows `(os:<my-name>)`.
 - [ ] `./team-check.sh <my-name>` ends with `0 failed`, and I sent the screenshot.
-- [ ] At login I typed my name, the prompt shows `(os:<my-name>)`, and `openstack token issue` works.
-- [ ] I created, listed and deleted a test container named after me.
+- [ ] I logged in to the dashboard with my own user.
+- [ ] I created, listed and deleted a test container with my name in it.
+---
+ 
+## Appendix: one-time setup (project owner only)
+ 
+Teammates can skip this part. It records how the VM was prepared, in case it needs to be redone.
+ 
+1. **Install** (Ubuntu 24.04, inside `tmux`): `sudo HOST_IP=172.16.0.4 ENABLE_HORIZON=true ./install-devstack.sh`
+2. **Create the OpenStack users** (members of `attendance`): `sudo env PATH=/opt/stack/data/venv/bin:$PATH ./add-team-users.sh zakaryae achraf driss hafsa hicham`
+3. **Copy each person's credentials** into the `driss` home:
+```bash
+for n in zakaryae achraf driss hafsa hicham; do
+  sudo cat /home/$n/openrc.sh > ~/openrc-$n.sh
+  grep -q 'venv/bin' ~/openrc-$n.sh || echo 'export PATH=/opt/stack/data/venv/bin:$PATH' >> ~/openrc-$n.sh
+  chmod 600 ~/openrc-$n.sh
+done
+```
+4. **Login prompt** in `~/.bashrc` of `driss` (the prompt variable must **not** be exported and must **not** start with `OS_`, otherwise the OpenStack client breaks):
+```bash
+os-login() {
+  local name="${1:-}"
+  if [[ -z "$name" ]]; then
+    read -r -p "Your name ($(ls ~ | sed -n 's/^openrc-\(.*\)\.sh$/\1/p' | tr '\n' ' ')), Enter to skip: " name
+    [[ -z "$name" ]] && return 0
+  fi
+  if [[ ! -f "$HOME/openrc-$name.sh" ]]; then echo "Unknown name: $name"; return 1; fi
+  source "$HOME/openrc-$name.sh"
+  MY_PS1_BASE="${MY_PS1_BASE:-$PS1}"
+  PS1="(os:$OS_USERNAME) $MY_PS1_BASE"
+  echo "Logged in to OpenStack as $OS_USERNAME (project $OS_PROJECT_NAME)"
+}
+if [[ $- == *i* && -n "${SSH_CONNECTION:-}" && -z "${OS_USERNAME:-}" ]]; then
+  os-login
+fi
+```
+5. **Check script** `~/team-check.sh <name>`: loads `~/openrc-<name>.sh`, shows the token and Swift account, then runs `/opt/stack/test-swift.sh` (make it readable with `sudo chmod 755 /opt/stack/test-swift.sh`).
+6. **Full check** `~/final-check.sh`: lists services, Nova, Neutron, Glance, Heat, runs the Swift test and shows the Keystone users. Save its output for the report.
+7. Ask for an **Azure snapshot** once everything passes.
+ 
