@@ -23,13 +23,13 @@ Les poids préentraînés InsightFace sont réservés à la recherche non commer
 
 ## Jeu d'essai
 
-Le dossier `test_set/` se trouve à la racine du dépôt. Chaque image de groupe est un montage avec les deux personnes fictives de référence et une troisième personne hors galerie.
+Le dossier `test_set/` se trouve à la racine du dépôt. Il contient 10 personnes fictives, 3 portraits JPEG par personne et 4 montages de groupe annotés. Chaque montage présente cinq personnes inscrites et une personne hors galerie. Les deux groupes de calibration couvrent les 10 identités inscrites, tout comme les deux groupes d’évaluation.
 
 ```text
 test_set/
-  references/<UUID de l'étudiant>/portrait.jpg
-  groups/calibration.jpg
-  groups/evaluation.jpg
+  references/<UUID de l'étudiant>/portrait-{1,2,3}.jpg
+  groups/calibration-{1,2}.jpg
+  groups/evaluation-{1,2}.jpg
   annotations.json
 ```
 
@@ -55,7 +55,7 @@ Chaque portrait de référence JPEG ou PNG doit contenir exactement un visage. P
 ]
 ```
 
-Le jeu local ignoré par Git contient trois adultes fictifs générés par ImageGen. Deux sont inscrits, le troisième est hors galerie. Les trois variantes de chaque ensemble réutilisent les portraits de la même rangée à des tailles et positions différentes. Elles simulent des photos de groupe et ne constituent pas des observations statistiquement indépendantes. Le prompt exact figure dans [prompts.md](prompts.md).
+Les trois portraits de chaque identité sont des variantes d’une même vignette ImageGen. Les montages de calibration et d’évaluation proviennent de deux éditions distinctes de la planche de départ. Les résultats servent à vérifier le pipeline avec des images synthétiques corrélées.
 
 ## Mesure
 
@@ -75,38 +75,38 @@ Mesures sur le poste de développement Linux équipé d’un Intel Core i5-1245U
 
 <!-- benchmark:start -->
 
-CPU x86_64 · Python 3.12.3 · OpenCV 5.1.0 · ONNX Runtime 1.32.0 · 1 thread(s) · 3 warm-up · 5 répétitions/photo.
+CPU x86_64 · Python 3.12.3 · OpenCV 5.1.0 · ONNX Runtime 1.32.0 · 1 thread(s) · 1 warm-up · 1 répétitions/photo.
 
 | Modèle | det_size | ms/photo | RSS max (Mio) | Correct | Faux | Manqué | Précision | Rappel | Doublons en revue |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| buffalo_s | 320 | 123.5 | 125.6 | 3 | 0 | 3 | 100.0% | 50.0% | 6 |
-| buffalo_s | 640 | 179.1 | 155.2 | 4 | 0 | 2 | 100.0% | 66.7% | 4 |
-| buffalo_l | 320 | 1916.1 | 413.6 | 4 | 0 | 2 | 100.0% | 66.7% | 4 |
-| buffalo_l | 640 | 2166.2 | 462.2 | 4 | 0 | 2 | 100.0% | 66.7% | 4 |
-| yunet_sface | 320 | 95.5 | 188.8 | 6 | 0 | 0 | 100.0% | 100.0% | 0 |
-| yunet_sface | 640 | 152.9 | 196.5 | 3 | 0 | 3 | 100.0% | 50.0% | 6 |
+| buffalo_s | 320 | 185.6 | 125.5 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| buffalo_s | 640 | 229.9 | 157.5 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| buffalo_l | 320 | 2994.8 | 418.0 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| buffalo_l | 640 | 3275.6 | 433.0 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| yunet_sface | 320 | 337.2 | 190.3 | 10 | 0 | 0 | 100.0% | 100.0% | 0 |
+| yunet_sface | 640 | 198.3 | 196.3 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
 
-Cible de faux positifs en calibration = 0.00%. Évaluation sur 3 photo(s).
+Cible de faux positifs en calibration = 0.00%. Évaluation sur 2 photo(s).
 
 | Modèle | det_size | Seuil | Faux scores calibration | Faux scores évaluation | Faux scores inconnus | Genuine (n / min / médiane / max) | Impostor (n / min / médiane / max) |
 |---|---:|---:|---:|---:|---:|---|---|
-| buffalo_s | 320 | 0.1948 | 0/9 | 5/9 | 3/3 | 6 / 0.618 / 0.667 / 0.699 | 12 / 0.067 / 0.150 / 0.281 |
-| buffalo_s | 640 | 0.2136 | 0/9 | 2/9 | 2/3 | 6 / 0.586 / 0.663 / 0.712 | 12 / 0.081 / 0.150 / 0.296 |
-| buffalo_l | 320 | 0.2450 | 0/9 | 2/9 | 2/3 | 6 / 0.622 / 0.678 / 0.762 | 12 / 0.077 / 0.188 / 0.261 |
-| buffalo_l | 640 | 0.2089 | 0/9 | 2/9 | 2/3 | 6 / 0.600 / 0.670 / 0.755 | 12 / 0.055 / 0.190 / 0.258 |
-| yunet_sface | 320 | 0.3157 | 0/9 | 0/9 | 0/3 | 6 / 0.452 / 0.646 / 0.695 | 12 / 0.070 / 0.239 / 0.288 |
-| yunet_sface | 640 | 0.2659 | 0/9 | 4/9 | 3/3 | 6 / 0.650 / 0.680 / 0.732 | 12 / 0.113 / 0.233 / 0.285 |
+| buffalo_s | 320 | 0.3664 | 0/12 | 1/12 | 1/2 | 10 / 0.806 / 0.870 / 0.903 | 110 / 0.001 / 0.126 / 0.397 |
+| buffalo_s | 640 | 0.3568 | 0/12 | 1/12 | 1/2 | 10 / 0.806 / 0.865 / 0.916 | 110 / -0.007 / 0.126 / 0.397 |
+| buffalo_l | 320 | 0.3826 | 0/12 | 2/12 | 1/2 | 10 / 0.769 / 0.875 / 0.903 | 110 / 0.002 / 0.152 / 0.439 |
+| buffalo_l | 640 | 0.4049 | 0/12 | 1/12 | 1/2 | 10 / 0.823 / 0.873 / 0.900 | 110 / 0.012 / 0.149 / 0.441 |
+| yunet_sface | 320 | 0.4913 | 0/12 | 0/12 | 0/2 | 10 / 0.793 / 0.850 / 0.898 | 110 / 0.050 / 0.242 / 0.481 |
+| yunet_sface | 640 | 0.4836 | 0/12 | 2/12 | 1/2 | 10 / 0.755 / 0.859 / 0.906 | 110 / 0.070 / 0.234 / 0.510 |
 
-**Choix sur ce jeu** — yunet_sface à 320, seuil expérimental 0.3157. Classement par erreurs d'identité, manqués, mémoire puis latence.
+**Choix sur ce jeu** — yunet_sface à 320, seuil expérimental 0.4913. Classement par erreurs d'identité, manqués, mémoire puis latence.
 
 <!-- benchmark:end -->
 
 ## Reconnaître une image
 
 ```sh
-python recognize.py ../../test_set/groups/group-2-0.jpg
-python recognize.py ../../test_set/groups/group-2-0.jpg --model yunet_sface --det-size 320 \
-  --references ../../test_set/references --threshold 0.3157
+python recognize.py ../../test_set/groups/evaluation-1.jpg
+python recognize.py ../../test_set/groups/evaluation-1.jpg --model yunet_sface --det-size 320 \
+  --references ../../test_set/references --threshold 0.4913
 ```
 
 Sans galerie, chaque visage détecté apparaît dans `matches` avec `student_id: null` et `decision: needs_review`. La confiance d'une comparaison est son score cosinus borné à [0, 1]. Le JSON est écrit sur stdout, le nombre de visages et le temps écoulé sur stderr. Fournissez `--session-id`, `--correlation-id`, `--photo-id` et `--recognition-job-id` pour reprendre les UUID du flux. Sans ces arguments, des UUID de démonstration sont générés. La révision du modèle est calculée sur les deux fichiers de poids. Dans un processus Python persistant, `get_model` réutilise une instance pour la configuration choisie.
