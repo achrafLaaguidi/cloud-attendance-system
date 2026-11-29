@@ -1,0 +1,110 @@
+# Reconnaissance faciale sur CPU
+
+Banc d'essai autonome pour comparer le détecteur et l'encodeur des packs InsightFace buffalo_s et buffalo_l à OpenCV YuNet + SFace. Le prototype produit le JSON de `faces.recognized` v1.0 décrit dans [le contrat](../../docs/CONTRACTS.md). Les décisions sont provisoires et le modèle et le seuil restent soumis à l'approbation de l'équipe.
+
+## Installation
+
+Depuis `services/recognition/`, avec Python 3.12 et une installation CPU propre.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+mkdir -p models/buffalo_s models/buffalo_l
+curl -fL https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_s.zip -o models/buffalo_s.zip
+curl -fL https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip -o models/buffalo_l.zip
+unzip -j models/buffalo_s.zip det_500m.onnx w600k_mbf.onnx -d models/buffalo_s
+unzip -j models/buffalo_l.zip det_10g.onnx w600k_r50.onnx -d models/buffalo_l
+curl -fL https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx -o models/face_detection_yunet_2023mar.onnx
+curl -fL https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx -o models/face_recognition_sface_2021dec.onnx
+```
+
+Les poids préentraînés InsightFace sont réservés à la recherche non commerciale. SFace (2021dec) est sous Apache 2.0 et YuNet (2023mar) sous MIT. [InsightFace Model Zoo](https://github.com/deepinsight/insightface/blob/master/model_zoo/README.md) · [Licence SFace](https://github.com/opencv/opencv_zoo/blob/main/models/face_recognition_sface/LICENSE) · [Licence YuNet](https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE)
+
+## Jeu d'essai
+
+```text
+test_set/
+  references/<UUID de l'étudiant>/portrait.jpg
+  groups/calibration.jpg
+  groups/evaluation.jpg
+  annotations.json
+```
+
+Chaque portrait de référence JPEG ou PNG doit contenir exactement un visage. Plusieurs portraits par personne sont possibles. Leurs embeddings unitaires sont moyennés puis renormalisés. Annotez tous les visages des photos de groupe avec `[x, y, largeur, hauteur]` en pixels dans l'image originale. Utilisez un UUID inscrit ou `null` pour une personne hors galerie. Gardez les prises de vue des références, de la calibration et de l'évaluation distinctes. Utilisez des photos autorisées et incluez des inconnus dans les deux ensembles.
+
+```json
+[
+  {
+    "image": "calibration.jpg",
+    "split": "calibration",
+    "faces": [
+      {"bbox": [20, 30, 80, 90], "student_id": "00000000-0000-0000-0000-000000000001"},
+      {"bbox": [150, 40, 75, 85], "student_id": null}
+    ]
+  },
+  {
+    "image": "evaluation.jpg",
+    "split": "evaluation",
+    "faces": [
+      {"bbox": [90, 50, 80, 90], "student_id": "00000000-0000-0000-0000-000000000001"}
+    ]
+  }
+]
+```
+
+Le jeu local ignoré par Git contient trois adultes fictifs générés par ImageGen. Deux sont inscrits, le troisième est hors galerie. Les trois variantes de chaque ensemble réutilisent les portraits de la même rangée à des tailles et positions différentes. Elles simulent des photos de groupe et ne constituent pas des observations statistiquement indépendantes. Le prompt exact figure dans [prompts.md](prompts.md).
+
+## Mesure
+
+```sh
+python benchmark.py --threads 1 --warmup 3 --repeat 5 --target-fpr 0 --update-readme
+```
+
+Chaque configuration tourne dans son propre processus, en série. La taille indique le côté du canevas carré du détecteur. Le rapport hauteur-largeur de l'image est préservé. La latence inclut le décodage JPEG/PNG, la détection, l'alignement, l'embedding et les comparaisons avec la galerie. Le chargement des poids, la construction de la galerie et le warm-up sont hors chronomètre. Le RSS est le maximum échantillonné toutes les 10 ms via psutil, en incluant le chargement et la galerie.
+
+Le seuil est le plus petit pas de 0,0001 qui respecte la cible empirique en calibration pour le meilleur score de mauvaise identité de chaque détection. Le même seuil est appliqué aux images d'évaluation. Les distributions résument les scores cosinus contre la bonne identité (*genuine*) et contre les autres identités (*impostor*). Les scores d'inconnus incluent les détections sans annotation associée.
+
+Une détection est associée au plus à une annotation via un recouvrement IoU d'au moins 0,50. « Correct » compte les identités acceptées exactes, « Faux » les identités acceptées erronées et « Manqué » les personnes inscrites sans identification correcte. Une acceptation erronée peut donc aussi donner lieu à un manqué. Les doublons d'identité sont mis en revue comme dans le CLI. La précision est correct/(correct + faux), le rappel est correct/(correct + manqué).
+
+## Résultats locaux du 29 novembre 2026
+
+Mesures sur le poste de développement Linux équipé d’un Intel Core i5-1245U. La connexion SSH à la VM Azure DevStack a échoué à l'authentification par clé publique. Les mesures de capacité sur cette VM restent à faire. Le seuil de ce petit jeu synthétique sert aux essais du pipeline. L'utilisation en classe exige une nouvelle calibration et une évaluation sur des photos représentatives et autorisées.
+
+<!-- benchmark:start -->
+
+CPU x86_64 · Python 3.12.3 · OpenCV 5.1.0 · ONNX Runtime 1.32.0 · 1 thread(s) · 3 warm-up · 5 répétitions/photo.
+
+| Modèle | det_size | ms/photo | RSS max (Mio) | Correct | Faux | Manqué | Précision | Rappel | Doublons en revue |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| buffalo_s | 320 | 123.5 | 125.6 | 3 | 0 | 3 | 100.0% | 50.0% | 6 |
+| buffalo_s | 640 | 179.1 | 155.2 | 4 | 0 | 2 | 100.0% | 66.7% | 4 |
+| buffalo_l | 320 | 1916.1 | 413.6 | 4 | 0 | 2 | 100.0% | 66.7% | 4 |
+| buffalo_l | 640 | 2166.2 | 462.2 | 4 | 0 | 2 | 100.0% | 66.7% | 4 |
+| yunet_sface | 320 | 95.5 | 188.8 | 6 | 0 | 0 | 100.0% | 100.0% | 0 |
+| yunet_sface | 640 | 152.9 | 196.5 | 3 | 0 | 3 | 100.0% | 50.0% | 6 |
+
+Cible de faux positifs en calibration = 0.00%. Évaluation sur 3 photo(s).
+
+| Modèle | det_size | Seuil | Faux scores calibration | Faux scores évaluation | Faux scores inconnus | Genuine (n / min / médiane / max) | Impostor (n / min / médiane / max) |
+|---|---:|---:|---:|---:|---:|---|---|
+| buffalo_s | 320 | 0.1948 | 0/9 | 5/9 | 3/3 | 6 / 0.618 / 0.667 / 0.699 | 12 / 0.067 / 0.150 / 0.281 |
+| buffalo_s | 640 | 0.2136 | 0/9 | 2/9 | 2/3 | 6 / 0.586 / 0.663 / 0.712 | 12 / 0.081 / 0.150 / 0.296 |
+| buffalo_l | 320 | 0.2450 | 0/9 | 2/9 | 2/3 | 6 / 0.622 / 0.678 / 0.762 | 12 / 0.077 / 0.188 / 0.261 |
+| buffalo_l | 640 | 0.2089 | 0/9 | 2/9 | 2/3 | 6 / 0.600 / 0.670 / 0.755 | 12 / 0.055 / 0.190 / 0.258 |
+| yunet_sface | 320 | 0.3157 | 0/9 | 0/9 | 0/3 | 6 / 0.452 / 0.646 / 0.695 | 12 / 0.070 / 0.239 / 0.288 |
+| yunet_sface | 640 | 0.2659 | 0/9 | 4/9 | 3/3 | 6 / 0.650 / 0.680 / 0.732 | 12 / 0.113 / 0.233 / 0.285 |
+
+**Choix sur ce jeu** — yunet_sface à 320, seuil expérimental 0.3157. Classement par erreurs d'identité, manqués, mémoire puis latence.
+
+<!-- benchmark:end -->
+
+## Reconnaître une image
+
+```sh
+python recognize.py test_set/groups/group-2-0.jpg
+python recognize.py test_set/groups/group-2-0.jpg --model yunet_sface --det-size 320 \
+  --references test_set/references --threshold 0.3157
+```
+
+Sans galerie, chaque visage détecté apparaît dans `matches` avec `student_id: null` et `decision: needs_review`. La confiance d'une comparaison est son score cosinus borné à [0, 1]. Le JSON est écrit sur stdout, le nombre de visages et le temps écoulé sur stderr. Fournissez `--session-id`, `--correlation-id`, `--photo-id` et `--recognition-job-id` pour reprendre les UUID du flux. Sans ces arguments, des UUID de démonstration sont générés. La révision du modèle est calculée sur les deux fichiers de poids. Dans un processus Python persistant, `get_model` réutilise une instance pour la configuration choisie.
