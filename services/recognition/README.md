@@ -71,20 +71,20 @@ Une détection est associée au plus à une annotation via un recouvrement IoU d
 
 ## Résultats locaux du 29 novembre 2026
 
-Mesures sur le poste de développement Linux équipé d’un Intel Core i5-1245U. La connexion SSH à la VM Azure DevStack a échoué à l'authentification par clé publique. Les mesures de capacité sur cette VM restent à faire. Le seuil de ce petit jeu synthétique sert aux essais du pipeline. L'utilisation en classe exige une nouvelle calibration et une évaluation sur des photos représentatives et autorisées.
+Mesures sur le poste de développement Linux équipé d’un Intel Core i5-1245U.
 
 <!-- benchmark:start -->
 
-CPU x86_64 · Python 3.12.3 · OpenCV 5.1.0 · ONNX Runtime 1.32.0 · 1 thread(s) · 1 warm-up · 1 répétitions/photo.
+CPU x86_64 · Python 3.12.3 · OpenCV 5.1.0 · ONNX Runtime 1.32.0 · 1 thread(s) · 3 warm-up · 5 répétitions/photo.
 
 | Modèle | det_size | ms/photo | RSS max (Mio) | Correct | Faux | Manqué | Précision | Rappel | Doublons en revue |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| buffalo_s | 320 | 185.6 | 125.5 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
-| buffalo_s | 640 | 229.9 | 157.5 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
-| buffalo_l | 320 | 2994.8 | 418.0 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
-| buffalo_l | 640 | 3275.6 | 433.0 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
-| yunet_sface | 320 | 337.2 | 190.3 | 10 | 0 | 0 | 100.0% | 100.0% | 0 |
-| yunet_sface | 640 | 198.3 | 196.3 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| buffalo_s | 320 | 221.0 | 121.7 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| buffalo_s | 640 | 277.5 | 153.1 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| buffalo_l | 320 | 3273.7 | 450.5 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| buffalo_l | 640 | 3283.1 | 438.0 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
+| yunet_sface | 320 | 181.6 | 189.4 | 10 | 0 | 0 | 100.0% | 100.0% | 0 |
+| yunet_sface | 640 | 208.1 | 193.3 | 9 | 0 | 1 | 100.0% | 90.0% | 2 |
 
 Cible de faux positifs en calibration = 0.00%. Évaluation sur 2 photo(s).
 
@@ -101,12 +101,51 @@ Cible de faux positifs en calibration = 0.00%. Évaluation sur 2 photo(s).
 
 <!-- benchmark:end -->
 
+## Mesures sur la VM Azure (DevStack, 1 thread, 3 warm-up, 5 répétitions)
+
+| Modèle | det_size | ms/photo | RSS max (Mio) | Correct | Faux | Manqué |
+|---|---:|---:|---:|---:|---:|---:|
+| buffalo_s | 320 | 61.5 | 127.5 | 9 | 0 | 1 |
+| buffalo_s | 640 | 68.8 | 156.4 | 9 | 0 | 1 |
+| buffalo_l | 320 | 369.2 | 457.2 | 9 | 0 | 1 |
+| buffalo_l | 640 | 466.7 | 467.2 | 9 | 0 | 1 |
+| yunet_sface | 320 | 73.2 | 193.4 | 10 | 0 | 0 |
+| yunet_sface | 640 | 83.4 | 197.9 | 9 | 0 | 1 |
+
+Pour `yunet_sface` à 320 px, le seuil calibré avec une cible de 0 % de faux positifs est de **0.4913**. Les scores cosinus des paires de même identité (*genuine*) vont de 0.793 à 0.898. Le maximum des paires d’identités différentes (*impostor*) est de 0.481.
+
+## Choix du modèle
+
+Le modèle retenu est **`yunet_sface` à 320 px**. C’est la seule configuration qui a reconnu les 10 visages attendus sans faux ni manqué. Elle traite une photo en environ 73 ms et atteint 193 Mio de RSS sur la VM. Les poids SFace sont sous Apache 2.0 et ceux de YuNet sous MIT. L’usage des poids préentraînés InsightFace est limité à la recherche non commerciale.
+
+`buffalo_l` est écarté. À 320 px, il est environ cinq fois plus lent et manque une des dix identités attendues. `buffalo_s` reste le plan B.
+
+## Limites
+
+Le jeu fourni est synthétique et a été validé par le professeur. L’évaluation couvre deux montages, avec dix visages inscrits au total et deux visages hors galerie. Le seuil de calibration (0.4913) est proche du score imposteur maximal (0.481).
+
+Pour la production, prendre **environ 0.6** comme point de départ et recalibrer ce seuil sur de vraies photos de classe utilisées avec autorisation. Prévoir **environ 200 Mio de RAM par instance** du service, d’après le RSS mesuré sur la VM.
+
 ## Reconnaître une image
 
 ```sh
 python recognize.py ../../test_set/groups/evaluation-1.jpg
-python recognize.py ../../test_set/groups/evaluation-1.jpg --model yunet_sface --det-size 320 \
-  --references ../../test_set/references --threshold 0.4913
 ```
 
 Sans galerie, chaque visage détecté apparaît dans `matches` avec `student_id: null` et `decision: needs_review`. La confiance d'une comparaison est son score cosinus borné à [0, 1]. Le JSON est écrit sur stdout, le nombre de visages et le temps écoulé sur stderr. Fournissez `--session-id`, `--correlation-id`, `--photo-id` et `--recognition-job-id` pour reprendre les UUID du flux. Sans ces arguments, des UUID de démonstration sont générés. La révision du modèle est calculée sur les deux fichiers de poids. Dans un processus Python persistant, `get_model` réutilise une instance pour la configuration choisie.
+
+### Exemples avec galerie
+
+```sh
+python recognize.py ../../test_set/groups/evaluation-1.jpg --model yunet_sface --det-size 320 \
+  --references ../../test_set/references --threshold 0.4913
+python recognize.py ../../test_set/groups/evaluation-2.jpg --model yunet_sface --det-size 320 \
+  --references ../../test_set/references --threshold 0.4913
+```
+
+Résumé des deux sorties JSON (`matches`) :
+
+| Image | `candidate` | Confiance des candidats | `needs_review` | Confiance du visage à vérifier |
+|---|---:|---:|---:|---:|
+| `evaluation-1.jpg` | 5 | 0.79 à 0.90 | 1 | 0.457 |
+| `evaluation-2.jpg` | 5 | 0.80 à 0.87 | 1 | 0.362 |
