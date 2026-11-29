@@ -23,6 +23,8 @@ Les poids préentraînés InsightFace sont réservés à la recherche non commer
 
 ## Jeu d'essai
 
+Le dossier `test_set/` se trouve à la racine du dépôt. Chaque image de groupe est un montage avec les deux personnes fictives de référence et une troisième personne hors galerie.
+
 ```text
 test_set/
   references/<UUID de l'étudiant>/portrait.jpg
@@ -102,9 +104,9 @@ Cible de faux positifs en calibration = 0.00%. Évaluation sur 3 photo(s).
 ## Reconnaître une image
 
 ```sh
-python recognize.py test_set/groups/group-2-0.jpg
-python recognize.py test_set/groups/group-2-0.jpg --model yunet_sface --det-size 320 \
-  --references test_set/references --threshold 0.3157
+python recognize.py ../../test_set/groups/group-2-0.jpg
+python recognize.py ../../test_set/groups/group-2-0.jpg --model yunet_sface --det-size 320 \
+  --references ../../test_set/references --threshold 0.3157
 ```
 
 Sans galerie, chaque visage détecté apparaît dans `matches` avec `student_id: null` et `decision: needs_review`. La confiance d'une comparaison est son score cosinus borné à [0, 1]. Le JSON est écrit sur stdout, le nombre de visages et le temps écoulé sur stderr. Fournissez `--session-id`, `--correlation-id`, `--photo-id` et `--recognition-job-id` pour reprendre les UUID du flux. Sans ces arguments, des UUID de démonstration sont générés. La révision du modèle est calculée sur les deux fichiers de poids. Dans un processus Python persistant, `get_model` réutilise une instance pour la configuration choisie.

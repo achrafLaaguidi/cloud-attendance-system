@@ -230,7 +230,7 @@ def report(results, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     model_arguments(parser)
-    parser.add_argument("--test-set", type=Path, default=HERE / "test_set")
+    parser.add_argument("--test-set", type=Path, default=HERE.parents[1] / "test_set")
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--target-fpr", type=float, default=0.0)
