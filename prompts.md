@@ -8,15 +8,33 @@ This document records AI prompts used during infrastructure provisioning, applic
 
 ## Prompt 001 — Terraform Infrastructure Provisioning
 
-**Tool:** To be recorded
+**Tool:** ChatGPT (GitHub connector implementation)
 
-**Objective:** Provision cloud infrastructure on OpenStack DevStack using Terraform.
+**Date:** 1 December 2026
 
-**Prompt:** To be added when used.
+**Objective:** Provision a minimal cloud network, security groups, SSH keypair, k3s server and workers on OpenStack DevStack using Terraform. Preserve the existing architecture and separate non-admin credentials.
 
-**Generated resources:** To be documented.
+**User task (verbatim):**
+> Goal: Describe the infrastructure as code so it can be created and destroyed with one command.
+>
+> Steps
+> 1. Get a dedicated OpenStack project and clouds.yaml from Zakaryae. Never use the admin account.
+> 2. Write Terraform (OpenStack provider): network, subnet, router, security groups (only the ports the services need), keypair, small flavors, instances for the k3s server and workers.
+> 3. Keep state and credentials out of Git. Use variables, not hard-coded passwords.
+> 4. Always run terraform plan before apply. Log the AI prompts used in prompts.md.
+> 5. Keep a working terraform destroy as the clean-up path.
+>
+> Done when: terraform apply from a clean checkout creates the network and instances, and destroy removes them.
+> Depends on: DevStack running with Nova and Neutron (Phase 1).
+> Watch out: DevStack has little RAM, so use tiny flavors and small images.
 
-**Validation results:** To be documented.
+**Implementation request:** Apply the changes on a separate branch in https://github.com/achrafLaaguidi/cloud-attendance-system.
+
+**Generated Terraform files:** `infrastructure/terraform/providers.tf`, `variables.tf`, `main.tf`, `outputs.tf`, `terraform.tfvars.example`, `README.md`, `CHECKPOINT.md`, and `.gitignore` updates.
+
+**Important decisions:** Use the existing per-user `attendance` project; do not create an admin-required flavor; resolve existing flavors/images by name; limit SSH to trusted CIDR; use optional public IP on server only; do not install k3s in this infrastructure-only task.
+
+**Validation:** Static review only. Terraform CLI, live cloud authentication, `plan`, `apply` and `destroy` are not available in this session. Do not treat these as PASS.
 
 ---
 
